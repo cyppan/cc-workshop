@@ -5,6 +5,10 @@
 java = "temurin-25"
 node = "24"
 pnpm = "10"
+# TypeScript language server, so Claude Code reports type errors as it edits
+# rather than only when something runs a build. The Java equivalent (jdtls) is
+# not distributable this way — see "Code intelligence" in the README.
+"npm:typescript-language-server" = "5"
 
 [tasks.setup]
 description = "Download backend and frontend dependencies"
