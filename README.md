@@ -1,1 +1,134 @@
 # Claude Code workshop
+
+A greenfield Spring Boot + React repo, kept deliberately bare. It is the starting
+point for the workshop: the tooling, conventions and Claude Code setup are things
+we add together, step by step.
+
+| Path           | What it is                                                            |
+| -------------- | --------------------------------------------------------------------- |
+| `backend/`     | Spring Boot 4.1 on Java 25, built with Maven. One endpoint.           |
+| `frontend/`    | React 19 + TypeScript on Vite 8. One page, which calls that endpoint. |
+| `compose.yaml` | MySQL 8.4. Nothing else runs in Docker.                               |
+| `.mise.toml`   | The pinned toolchain, and every command you need.                     |
+
+The app is a *walking skeleton*: the thinnest slice that still touches every
+layer. `GET /api/health` asks MySQL `select 1` and reports what happened; the
+React page renders the result. That is all it does — but if it works, the whole
+chain works, so anything that breaks later is something you added.
+
+## First-time setup
+
+### 1. Install mise (once per machine)
+
+[mise](https://mise.jdx.dev) is a version manager for every language — think nvm,
+but it also handles the JDK, and it reads the versions from a file in the repo.
+You do **not** need to install Java, Maven or Node yourself.
+
+```sh
+brew install mise
+echo 'eval "$(mise activate zsh)"' >> ~/.zshrc
+exec zsh
+```
+
+### 2. Set up the repo
+
+```sh
+git clone <this repo> && cd cc-workshop
+mise install     # fetches JDK 25, Node 24, pnpm 10 (~1 min, once)
+mise run setup   # downloads Maven + npm dependencies
+mise run db      # starts MySQL — needs Docker running
+mise run dev     # API on :8080, web app on :5173
+```
+
+Open <http://localhost:5173>. You should see `API backend` and `MySQL up` in
+green. If MySQL is red, the app is still running fine — it is telling you the
+database is not reachable, and the page says which command fixes it.
+
+### If you'd rather use your own JDK
+
+Nothing here is mise-specific. The requirements are **JDK 25** and **Node 24**;
+`backend/mvnw` downloads its own Maven. With those on your `PATH` you can skip
+mise entirely and run `./mvnw` and `pnpm` directly — read `.mise.toml` for the
+exact commands each task wraps.
+
+## Everyday commands
+
+```sh
+mise tasks       # list all of these with descriptions
+```
+
+| Command             | What it does                                              |
+| ------------------- | --------------------------------------------------------- |
+| `mise run dev`      | API and web app together, with prefixed logs              |
+| `mise run dev:api`  | Just Spring Boot, on :8080                                |
+| `mise run dev:web`  | Just Vite, on :5173                                       |
+| `mise run verify`   | What CI would check: backend tests, frontend lint + build |
+| `mise run db`       | Start MySQL and wait until it really accepts connections  |
+| `mise run db:stop`  | Stop MySQL, keeping the data                              |
+| `mise run db:reset` | Stop MySQL and delete the data                            |
+
+`mise run …` works even if you skipped the `mise activate` line — mise resolves
+the toolchain itself. You only need activation for bare `java` / `./mvnw`.
+
+## How the pieces connect
+
+```
+browser  ──▶  Vite dev server  ──▶  Spring Boot  ──▶  MySQL
+              :5173                 :8080             :3306 (Docker)
+                     /api/* proxied
+```
+
+The frontend calls `/api/health` as a **relative** URL. Vite forwards anything
+under `/api` to `localhost:8080` (`frontend/vite.config.ts`), so the browser only
+ever sees one origin. That means no API base URL to configure per environment,
+and no CORS to set up in Spring. Only the database runs in Docker — the API and
+web app run on the host, so both keep fast reloads and an attachable debugger.
+
+Ports in use: **5173** (Vite), **8080** (Spring), **3306** (MySQL). If you
+already run MySQL locally, change the host port in `compose.yaml` and the
+matching `spring.datasource.url` in
+`backend/src/main/resources/application.properties`.
+
+## Reading the backend, if you know TypeScript and not Spring
+
+| Spring / Maven                    | The equivalent you already know                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------- |
+| `pom.xml`                         | `package.json`. The `spring-boot-starter-*` entries are meta-packages that pull in a stack.  |
+| `./mvnw`                          | The Maven wrapper — committed to the repo, downloads the right Maven itself. Like `npx`.     |
+| `target/`                         | Build output, gitignored. Roughly `dist/`.                                                  |
+| `application.properties`          | Your `.env` / config file.                                                                  |
+| `@SpringBootApplication`          | The entrypoint. It scans the package for annotated classes and wires them together for you.  |
+| `@RestController` + `@GetMapping` | The route definition. There is no central route table — routes live next to their handlers.  |
+| `record Health(...)`              | A TS `type` plus a constructor. Returned records are serialised to JSON automatically.       |
+| Constructor parameters            | Dependency injection. Spring passes `JdbcTemplate` in; nothing calls `new` on it.            |
+| `@WebMvcTest`                     | Boots only the web layer rather than the whole app, so the test stays fast.                 |
+| `@MockitoBean`                    | Replaces one bean with a mock, so the test needs no real database.                          |
+
+Worth knowing: annotations are how Spring does nearly everything, so the wiring
+is implicit. When you cannot see where something is connected, it is usually an
+annotation doing it.
+
+## Deliberately not here yet
+
+This repo is the *before* picture. Everything below is missing on purpose,
+because deciding and configuring it together is the workshop:
+
+- **No `CLAUDE.md`, no `.claude/` settings, hooks, commands or subagents.**
+- **No `.mcp.json`.** Any MCP server you see in your own Claude Code comes from
+  your personal user-level config, not from this repo — so it is not shared with
+  the team yet.
+- **No JPA / Hibernate.** The backend uses plain `spring-boot-starter-jdbc`, so
+  there is a real database connection but no ORM. We add JPA when we port the
+  first real entity.
+- **No schema and no migrations** (Flyway / Liquibase). The `workshop` database
+  is empty.
+- **No tests against a real MySQL** (Testcontainers). `mise run verify` is fast
+  and needs no Docker, which is why the two existing tests mock the database.
+- **No frontend tests** (Vitest / Testing Library / Playwright).
+- **No CI pipeline.**
+- **No auth, router, data-fetching or styling library.** The one page uses
+  `fetch` and hand-written CSS.
+
+Known noise, not a bug: on Java 25 the backend tests print a few
+`Mockito is currently self-attaching` warnings. Harmless, and fixing it properly
+means adding pom configuration we would rather discuss than pre-bake.
