@@ -63,9 +63,20 @@ A broken chain exits 1 and names the culprit, for example:
 smoke FAILED: MySQL reports "down" — is it running? `mise run db`
 ```
 
-Point it elsewhere with `BASE_URL=http://localhost:4173 mise run smoke`. For
-interactive poking rather than a scripted assertion, the Playwright **MCP**
-server in `.mcp.json` drives the same page.
+Point it elsewhere with `BASE_URL=http://localhost:4173 mise run smoke`.
+
+**Smoke covers `/` only.** The registration form at `/inscription` is not in it, on
+purpose: smoke fails on any console error, and a rejected submission makes Chromium
+log `Failed to load resource: 400`. Use the Playwright **MCP** server in `.mcp.json`
+for that page — and for interactive poking generally.
+
+To check the form end to end without a browser:
+
+```sh
+curl -si -X POST http://localhost:5173/api/registrations -H 'Content-Type: application/json' \
+  -d '{"civility":"docteur","lastName":"Dupont","firstName":"Claire","email":"claire.dupont@example.fr","phone":"01 23 45 67 89","profession":"medecin","rppsNumber":"12345678901","practiceAddress":"12 rue des Lilas","postalCode":"75008","city":"Paris","siretNumber":"12345678901234","sector":"secteur-1","gdprConsent":true}'
+# 201 {"id":1}; the same RPPS number again -> 409; `-d '{}'` -> 400 with 13 field errors
+```
 
 ## Verify without a browser
 
@@ -124,7 +135,13 @@ mise run db:reset   # stop MySQL and delete the data
   `import { chromium } from "playwright"` resolves from the importing file's
   location and Playwright is installed in `frontend/node_modules`.
 - **Backend tests print `Mockito is currently self-attaching` warnings** on Java
-  25. Known noise, not a failure.
+  25, plus one stack trace from the test that asserts `POST /api/registrations`
+  answers 503 when MySQL is down. Known noise, not failures.
+- **`Could not apply schema.sql, the database is unreachable` on startup is
+  correct behaviour**, not a broken app: the app boots without MySQL by design.
+  Start MySQL and restart, and the table is created.
+- **A DDL edit needs `mise run db:reset`.** `schema.sql` is one
+  `create table if not exists`, so MySQL ignores changes once the table exists.
 
 ## Troubleshooting
 
@@ -136,3 +153,5 @@ mise run db:reset   # stop MySQL and delete the data
 | Health request takes ~30s | The Hikari `connection-timeout` property was removed from `application.properties` |
 | A Java edit appears to do nothing | No hot reload — kill the ports and rerun `mise run dev` |
 | Relaunch fails to bind | A previous run still holds :8080 or :5173; kill the listeners as shown above |
+| A `schema.sql` edit appears to do nothing | `create table if not exists` — `mise run db:reset`, then restart |
+| `POST /api/registrations` returns 503 | MySQL is down; `mise run db` and restart the API so the schema is applied |
