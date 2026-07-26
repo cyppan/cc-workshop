@@ -50,6 +50,11 @@ description = "Run only the Vite dev server on :5173"
 dir = "frontend"
 run = "pnpm dev"
 
+[tasks.smoke]
+description = "Drive the running app in a browser and assert the whole chain is up"
+dir = "frontend"
+run = "pnpm smoke"
+
 [tasks.format]
 description = "Reformat everything in place (Java + TypeScript)"
 depends = ["format:api", "format:web"]

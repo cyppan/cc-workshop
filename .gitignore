@@ -6,6 +6,9 @@ target/
 node_modules/
 dist/
 
+# Screenshots taken by the smoke driver
+frontend/e2e/screenshots/
+
 # Editors
 .idea/
 *.iml

@@ -8,6 +8,8 @@ halves of the stack.
 `mise run dev:web` and `mise run verify:web` from the repo root wrap these.
 
 - **There is no test runner.** Do not invoke `pnpm test`.
+- `pnpm smoke` (or `mise run smoke`) drives the running app in headless Chromium
+  via `e2e/smoke.mjs` and asserts the chain is up. It needs the app running.
 - `pnpm build` runs `tsc -b` first, so building is also the type check.
 - `pnpm lint` is oxlint (`.oxlintrc.json`), not ESLint.
 
