@@ -13,6 +13,16 @@ halves of the stack.
 
 Vite hot-reloads, so an edit is visible without restarting anything.
 
+## Formatting
+
+oxfmt, configured by an intentionally empty `.oxfmtrc.json`, so its defaults
+apply: **double quotes and semicolons** (Prettier-compatible). It also formats
+JSON. `pnpm format` fixes, `pnpm format:check` gates, and a `PostToolUse` hook
+already formats each file as it is edited.
+
+Do not reintroduce single quotes or drop semicolons to match older code — the
+formatter will simply put them back.
+
 ## Conventions
 
 TypeScript `strict` is set explicitly in `tsconfig.app.json` and

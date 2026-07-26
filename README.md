@@ -10,7 +10,7 @@ we add together, step by step.
 | `frontend/`    | React 19 + TypeScript on Vite 8. One page, which calls that endpoint. |
 | `compose.yaml` | MySQL 8.4. Nothing else runs in Docker.                               |
 | `.mise.toml`   | The pinned toolchain, and every command you need.                      |
-| `.claude/`     | Just `settings.json`, enabling a language server per language.         |
+| `.claude/`     | `settings.json`: language servers, and format-on-edit hooks.           |
 | `CLAUDE.md`    | What Claude Code needs that this README does not say. One per half too. |
 
 The app is a *walking skeleton*: the thinnest slice that still touches every
@@ -88,13 +88,36 @@ mise tasks       # list all of these with descriptions
 | `mise run dev`      | API and web app together, with prefixed logs              |
 | `mise run dev:api`  | Just Spring Boot, on :8080                                |
 | `mise run dev:web`  | Just Vite, on :5173                                       |
-| `mise run verify`   | What CI would check: backend tests, frontend lint + build |
+| `mise run verify`   | What CI would check: formatting, tests, types, build       |
+| `mise run format`   | Reformat everything in place (Java + TypeScript)          |
 | `mise run db`       | Start MySQL and wait until it really accepts connections  |
 | `mise run db:stop`  | Stop MySQL, keeping the data                              |
 | `mise run db:reset` | Stop MySQL and delete the data                            |
 
 `mise run …` works even if you skipped the `mise activate` line — mise resolves
 the toolchain itself. You only need activation for bare `java` / `./mvnw`.
+
+## Formatting
+
+One formatter per language, both enforced by `mise run verify`:
+
+| Files | Tool | Style |
+| --- | --- | --- |
+| Java | spring-javaformat | Spring's own — tabs, which is what this code already used by hand |
+| TS, JS, JSON | oxfmt | Prettier-compatible defaults: double quotes, semicolons |
+
+`mise run format` fixes everything at once, but you should rarely need it:
+`.claude/settings.json` registers a `PostToolUse` hook per language, so Claude
+Code reformats each file as it edits it and formatting never reaches review.
+
+Neither style is customised. `frontend/.oxfmtrc.json` is deliberately empty, and
+spring-javaformat is not configurable by design — the point of a formatter is to
+end the argument. If you do want create-vite's old look, set `singleQuote` and
+`semi` in `.oxfmtrc.json`.
+
+One asymmetry worth knowing: spring-javaformat has no single-file mode, so the
+Java hook reformats the whole module (~0.9s per edit). oxfmt takes just the
+edited file (~10ms).
 
 ## How the pieces connect
 
@@ -139,9 +162,9 @@ annotation doing it.
 This repo is the *before* picture. Everything below is missing on purpose,
 because deciding and configuring it together is the workshop:
 
-- **No hooks, commands or subagents.** `.claude/settings.json` enables the two
-  language servers, and there is a `CLAUDE.md` at the root plus one in `backend/`
-  and one in `frontend/`. Nothing else.
+- **No commands or subagents.** `.claude/settings.json` enables the two language
+  servers and the two format-on-edit hooks, and there is a `CLAUDE.md` at the
+  root plus one in `backend/` and one in `frontend/`. Nothing else.
 - **No `.mcp.json`.** Any MCP server you see in your own Claude Code comes from
   your personal user-level config, not from this repo — so it is not shared with
   the team yet.

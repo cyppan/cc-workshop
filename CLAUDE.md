@@ -22,7 +22,8 @@ resolves the toolchain itself, so it works whether or not mise is shell-activate
 
 | Command | Purpose |
 | --- | --- |
-| `mise run verify` | The feedback loop: backend tests, frontend lint + type-check + build |
+| `mise run verify` | The feedback loop: formatting, backend tests, frontend lint + type-check + build |
+| `mise run format` | Reformat everything in place |
 | `mise run dev` | API on :8080 and web app on :5173 together, prefixed logs |
 | `mise run dev:api` / `dev:web` | One half only |
 | `mise run db` | Start MySQL, blocking until it truly accepts connections |
@@ -31,6 +32,11 @@ resolves the toolchain itself, so it works whether or not mise is shell-activate
 
 `mise run verify` needs no Docker, and `backend/CLAUDE.md` explains why that must
 stay true.
+
+**Do not spend effort on formatting.** A `PostToolUse` hook in
+`.claude/settings.json` reformats every file you edit, so match the surrounding
+style loosely and let the hook settle it. `verify` fails on formatting drift, so
+if you edited files outside the hook's reach, `mise run format` fixes it.
 
 ## Architecture
 

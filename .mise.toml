@@ -50,17 +50,33 @@ description = "Run only the Vite dev server on :5173"
 dir = "frontend"
 run = "pnpm dev"
 
+[tasks.format]
+description = "Reformat everything in place (Java + TypeScript)"
+depends = ["format:api", "format:web"]
+
+[tasks."format:api"]
+description = "Reformat Java with spring-javaformat"
+dir = "backend"
+run = "./mvnw --quiet spring-javaformat:apply"
+
+[tasks."format:web"]
+description = "Reformat TypeScript with oxfmt"
+dir = "frontend"
+run = "pnpm format"
+
 [tasks.verify]
-description = "What CI would check: backend tests, frontend types, frontend build"
+description = "What CI would check: formatting, backend tests, frontend types and build"
 depends = ["verify:api", "verify:web"]
 
 [tasks."verify:api"]
-description = "Run the backend tests only"
+# spring-javaformat:validate is bound to the validate phase in pom.xml, so this
+# fails on formatting drift before it ever reaches the tests.
+description = "Check Java formatting and run the backend tests"
 dir = "backend"
 run = "./mvnw --quiet verify"
 
 [tasks."verify:web"]
-description = "Lint, type-check and build the frontend only"
+description = "Check formatting, lint, type-check and build the frontend only"
 dir = "frontend"
 # `pnpm build` runs `tsc -b` first, so this type-checks as well as bundling.
-run = ["pnpm lint", "pnpm build"]
+run = ["pnpm format:check", "pnpm lint", "pnpm build"]
