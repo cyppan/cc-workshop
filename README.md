@@ -9,7 +9,9 @@ we add together, step by step.
 | `backend/`     | Spring Boot 4.1 on Java 25, built with Maven. One endpoint.           |
 | `frontend/`    | React 19 + TypeScript on Vite 8. One page, which calls that endpoint. |
 | `compose.yaml` | MySQL 8.4. Nothing else runs in Docker.                               |
-| `.mise.toml`   | The pinned toolchain, and every command you need.                     |
+| `.mise.toml`   | The pinned toolchain, and every command you need.                      |
+| `.claude/`     | Just `settings.json`, enabling a language server per language.         |
+| `CLAUDE.md`    | What Claude Code needs that this README does not say. One per half too. |
 
 The app is a *walking skeleton*: the thinnest slice that still touches every
 layer. `GET /api/health` asks MySQL `select 1` and reports what happened; the
@@ -43,6 +45,30 @@ mise run dev     # API on :8080, web app on :5173
 Open <http://localhost:5173>. Both rows, `API` and `MySQL`, should read `up` in
 green. If MySQL is red, the app is still running fine — it is telling you the
 database is not reachable, and the page says which command fixes it.
+
+### 3. Code intelligence (one extra step for Java)
+
+`.claude/settings.json` turns on a language server for each half of the stack, so
+Claude Code reports type and compilation errors **as it edits** instead of only
+when something runs a build. It also powers go-to-definition and find-references.
+
+The TypeScript server is pinned in `.mise.toml`, so `mise install` already
+fetched it. The Java one cannot be distributed that way and needs Homebrew:
+
+```sh
+brew install jdtls
+```
+
+Two things to know:
+
+- **Launch Claude Code from a shell where mise is active.** The language servers
+  are found on `PATH`, so without `eval "$(mise activate zsh)"` in your shell the
+  TypeScript server is invisible and Java gets checked against the wrong JDK.
+- **Restart Claude Code after the first setup.** Plugins are read at startup, so
+  a session that was already open will keep reporting no server available.
+
+This is a convenience, not a safety net: `mise run verify` remains the ground
+truth for both languages.
 
 ### If you'd rather use your own JDK
 
@@ -113,7 +139,9 @@ annotation doing it.
 This repo is the *before* picture. Everything below is missing on purpose,
 because deciding and configuring it together is the workshop:
 
-- **No `CLAUDE.md`, no `.claude/` settings, hooks, commands or subagents.**
+- **No hooks, commands or subagents.** `.claude/settings.json` enables the two
+  language servers, and there is a `CLAUDE.md` at the root plus one in `backend/`
+  and one in `frontend/`. Nothing else.
 - **No `.mcp.json`.** Any MCP server you see in your own Claude Code comes from
   your personal user-level config, not from this repo — so it is not shared with
   the team yet.

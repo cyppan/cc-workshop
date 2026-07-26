@@ -1,0 +1,26 @@
+# CLAUDE.md — frontend
+
+React 19 + TypeScript on Vite 8. The repo root `CLAUDE.md` covers what spans both
+halves of the stack.
+
+## Commands
+
+`mise run dev:web` and `mise run verify:web` from the repo root wrap these.
+
+- **There is no test runner.** Do not invoke `pnpm test`.
+- `pnpm build` runs `tsc -b` first, so building is also the type check.
+- `pnpm lint` is oxlint (`.oxlintrc.json`), not ESLint.
+
+Vite hot-reloads, so an edit is visible without restarting anything.
+
+## Conventions
+
+TypeScript `strict` is set explicitly in `tsconfig.app.json` and
+`tsconfig.node.json`, because the create-vite template omits it.
+
+API calls use **relative** URLs, and the `/api` proxy that makes them work lives
+in `vite.config.ts`. Do not introduce an API base URL or an environment variable
+for it.
+
+Styling is hand-written CSS in `src/App.css` and `src/index.css`. There is no
+styling library, and no router or data-fetching library either.
