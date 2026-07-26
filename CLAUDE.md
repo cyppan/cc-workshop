@@ -8,8 +8,14 @@ file holds only what spans both.
 ## What this repo is for
 
 A teaching repo for a workshop on migrating a Spring Boot + React codebase with
-Claude Code. It is a *walking skeleton*: one endpoint, one page, and the wiring
-between them.
+Claude Code. It grew from a *walking skeleton* — one endpoint, one page and the
+wiring between them — and now carries one real feature on top: a registration form
+for French liberal practitioners at `/inscription`, backed by
+`POST /api/registrations`.
+
+That feature is where the conventions live now: hand-rolled validation with French
+messages, English identifiers everywhere, one error-body shape for every failure
+status. Follow it rather than inventing a second pattern.
 
 **Do not add dependencies, tests, CI, an ORM, migrations or configuration unless
 asked.** The README's "Deliberately not here yet" section lists what is absent on

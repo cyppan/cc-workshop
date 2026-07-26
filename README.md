@@ -6,18 +6,22 @@ we add together, step by step.
 
 | Path           | What it is                                                            |
 | -------------- | --------------------------------------------------------------------- |
-| `backend/`     | Spring Boot 4.1 on Java 25, built with Maven. One endpoint.           |
-| `frontend/`    | React 19 + TypeScript on Vite 8. One page, which calls that endpoint. |
+| `backend/`     | Spring Boot 4.1 on Java 25, built with Maven. Two endpoints.          |
+| `frontend/`    | React 19 + TypeScript on Vite 8. Two pages, both calling the API.     |
 | `compose.yaml` | MySQL 8.4. Nothing else runs in Docker.                               |
 | `.mise.toml`   | The pinned toolchain, and every command you need.                      |
 | `.claude/`     | `settings.json` and the `run-fullstack-app` skill.                     |
 | `.mcp.json`    | Playwright, shared with the team so Claude can drive a browser.        |
 | `CLAUDE.md`    | What Claude Code needs that this README does not say. One per half too. |
 
-The app is a *walking skeleton*: the thinnest slice that still touches every
+It started as a *walking skeleton*: the thinnest slice that still touches every
 layer. `GET /api/health` asks MySQL `select 1` and reports what happened; the
-React page renders the result. That is all it does — but if it works, the whole
-chain works, so anything that breaks later is something you added.
+React page at `/` renders the result. If that works, the whole chain works, so
+anything that breaks later is something you added.
+
+On top of that sits the first real feature, at `/inscription`: a registration
+form for French liberal practitioners. `POST /api/registrations` validates it by
+hand and writes a row, which makes it the first thing here that stores anything.
 
 ## First-time setup
 
@@ -131,6 +135,12 @@ status row reads `up`, fails on any console error, and writes a screenshot to
 `frontend/e2e/screenshots/`. It is the scripted check — one command, exit 0 or a
 message naming what broke. The driver is `frontend/e2e/smoke.mjs`.
 
+Smoke visits **`/` only**, on purpose. It fails on any console error, and a form
+submission the server rejects makes Chromium log `Failed to load resource: 400`,
+so covering `/inscription` would mean either whitelisting error text or testing
+the happy path alone — both of which weaken the guarantee that makes smoke worth
+trusting. Check the form interactively instead.
+
 **Playwright, via `.mcp.json`**, is the interactive counterpart: the MCP server is
 shared through the repo rather than each person's own config, so Claude Code can
 open the page, poke at it and screenshot without a script.
@@ -188,8 +198,13 @@ matching `spring.datasource.url` in
 | `application.properties`          | Your `.env` / config file.                                                                  |
 | `@SpringBootApplication`          | The entrypoint. It scans the package for annotated classes and wires them together for you.  |
 | `@RestController` + `@GetMapping` | The route definition. There is no central route table — routes live next to their handlers.  |
+| `@PostMapping` + `@RequestBody`   | A POST route whose JSON body is already parsed into a record. No `JSON.parse`, no schema.     |
 | `record Health(...)`              | A TS `type` plus a constructor. Returned records are serialised to JSON automatically.       |
 | Constructor parameters            | Dependency injection. Spring passes `JdbcTemplate` in; nothing calls `new` on it.            |
+| `@Component`                      | A class Spring should instantiate and inject, but which is not a route. Like a module export. |
+| `@ExceptionHandler` + `@ResponseStatus` | How a non-200 is produced: throw, and the matching handler turns it into a status plus a body. |
+| `JdbcClient`                      | The fluent query API — `sql(...).paramSource(...).update(...)`. `JdbcTemplate` is the older one. |
+| `schema.sql`                      | Plain DDL, run at boot by `SchemaInitializer`. Not a migration tool — see below.              |
 | `@WebMvcTest`                     | Boots only the web layer rather than the whole app, so the test stays fast.                 |
 | `@MockitoBean`                    | Replaces one bean with a mock, so the test needs no real database.                          |
 
@@ -211,17 +226,31 @@ because deciding and configuring it together is the workshop:
 - **No JPA / Hibernate.** The backend uses plain `spring-boot-starter-jdbc`, so
   there is a real database connection but no ORM. We add JPA when we port the
   first real entity.
-- **No schema and no migrations** (Flyway / Liquibase). The `workshop` database
-  is empty.
+- **No migration tool** (Flyway / Liquibase). There *is* a schema now —
+  `backend/src/main/resources/schema.sql`, reapplied at every startup — but
+  nothing versions or alters it. It is one `create table if not exists`, so MySQL
+  ignores an edit once the table exists and you need `mise run db:reset` to see
+  it. Closing that gap is what Flyway would be for.
+- **No validation library** (no `spring-boot-starter-validation`, so no `@Valid`).
+  `RegistrationValidator` is a hand-written list of rules returning French
+  messages. Explicit, and a fair before/after for the annotated version.
 - **No tests against a real MySQL** (Testcontainers). `mise run verify` is fast
-  and needs no Docker, which is why the two existing tests mock the database.
+  and needs no Docker, which is why the tests mock the database.
 - **No test runner on the frontend** (no Vitest, no Testing Library). There is
   one committed browser script, `frontend/e2e/smoke.mjs`, but it asserts the app
   is up rather than testing behaviour — it is not an E2E suite.
 - **No CI pipeline.**
-- **No auth, router, data-fetching or styling library.** The one page uses
-  `fetch` and hand-written CSS.
+- **No auth, data-fetching or styling library.** The pages use `fetch` and
+  hand-written CSS. There is now a router — `react-router` in declarative mode
+  only, no loaders, no actions, no framework mode.
 
-Known noise, not a bug: on Java 25 the backend tests print a few
-`Mockito is currently self-attaching` warnings. Harmless, and fixing it properly
-means adding pom configuration we would rather discuss than pre-bake.
+Known noise, neither a bug:
+
+- On Java 25 the backend tests print a few `Mockito is currently self-attaching`
+  warnings. Harmless, and fixing it properly means adding pom configuration we
+  would rather discuss than pre-bake.
+- `mise run verify` prints one stack trace from
+  `RegistrationControllerTest.answersServiceUnavailableWhenTheDatabaseIsDown`.
+  That test asserts the endpoint answers 503 when MySQL is down, and the
+  controller logs the cause on the way — which is the behaviour you want in
+  production, so the log stays.
