@@ -1,84 +1,138 @@
 ---
-description: How to build, launch and verify this Spring Boot + React app. Use when running, starting, restarting or screenshotting the app, and when confirming a change works against the running app rather than against tests.
+name: run-fullstack-app
+description: Build, run, and drive this Spring Boot + React app. Use when asked to start or restart the app, run its tests, build it, take a screenshot of the UI, or confirm a change works against the running app rather than against tests.
 ---
 
-# Run and verify this app
+Three processes: MySQL in Docker, a Spring Boot API on :8080, and a Vite dev
+server on :5173. Drive it with the smoke driver at `frontend/e2e/smoke.mjs`,
+which runs headless Chromium against the page and asserts the whole chain. All
+paths below are relative to the repo root, and every command is a `mise` task.
 
-Three processes: MySQL in Docker, the Spring Boot API, and the Vite dev server.
-Do not infer the launch from `package.json` or the README — use the commands
-below. Every one of them is a `mise` task, run from the repo root.
+Do not infer the launch from `package.json` — it has no `start` script, and the
+database and the second process are invisible from there.
 
 ## Prerequisites
 
-Once per machine:
+Once per machine. The Playwright browser is a separate download from the npm
+package, and the app is not drivable without it:
 
 ```sh
-brew install mise && mise install   # JDK 25, Node 24, pnpm, TS language server
-brew install jdtls                  # only needed for Java code intelligence
-mise run setup                      # Maven + npm dependencies
-npx playwright install chromium     # only needed for the Playwright MCP server
+brew install mise && mise install
+mise run setup
+mise exec -- pnpm --dir frontend exec playwright install chromium
 ```
 
-Docker must be running before the database starts.
+Docker must be running before the database will start.
 
-## Launch
+## Run
 
 ```sh
 mise run db     # MySQL 8.4; blocks until it genuinely accepts connections
-mise run dev    # API on :8080 and Vite on :5173, logs prefixed [dev:api]/[dev:web]
+mise run dev    # API :8080 + Vite :5173, logs prefixed [dev:api] / [dev:web]
 ```
 
-`mise run dev` never exits, so start it in the background and **wait for both
-readiness lines** before probing anything:
+`mise run dev` never exits. Start it in the background and **wait for both
+readiness lines** before probing — do not `sleep`:
 
 - `[dev:api] ... Started BackendApplication in N seconds`
 - `[dev:web] ... VITE vX.Y.Z ready in N ms`
 
-Roughly a second each. Treating the command as finished, or probing before both
-lines appear, produces a spurious connection-refused failure.
+## Drive (agent path)
 
-## Verify
+```sh
+mise run smoke
+```
 
-Check through the Vite proxy on :5173 rather than hitting :8080 directly — that
-exercises the whole chain, which is the point of the endpoint:
+That runs `frontend/e2e/smoke.mjs`, which navigates to <http://localhost:5173>,
+waits for the status rows, asserts every row reads `up`, collects console and
+page errors, and writes `frontend/e2e/screenshots/walking-skeleton.png`.
+
+Healthy output, exit 0:
+
+```
+  API      up
+  MySQL    up
+  screenshot -> .../frontend/e2e/screenshots/walking-skeleton.png
+
+smoke OK
+```
+
+A broken chain exits 1 and names the culprit, for example:
+
+```
+smoke FAILED: MySQL reports "down" — is it running? `mise run db`
+```
+
+Point it elsewhere with `BASE_URL=http://localhost:4173 mise run smoke`. For
+interactive poking rather than a scripted assertion, the Playwright **MCP**
+server in `.mcp.json` drives the same page.
+
+## Verify without a browser
 
 ```sh
 curl -s http://localhost:5173/api/health
 # {"service":"backend","database":"up"}
 ```
 
-Then, for anything user-visible, use the **Playwright MCP server** (configured in
-`.mcp.json`) to open <http://localhost:5173>. The page shows one row per link in
-the chain; both should read `up` in green:
+Probe :5173, not :8080 — going through the Vite proxy is what exercises the whole
+chain.
 
-```
-API      up
-MySQL    up
+```sh
+mise run verify   # formatting, backend tests, frontend lint + types + build
 ```
 
-## Things that look like failures and are not
+`verify` needs no Docker and never touches the running app, so it passing is not
+evidence that the page renders. That is what `mise run smoke` is for.
 
-- **`database: down` with HTTP 200** is by design: the app boots even when MySQL
-  is unreachable so the page can name the problem. If you are verifying anything
-  that touches the database, check `mise run db` actually ran.
-- **`Mockito is currently self-attaching` warnings** during backend tests are
-  known noise on Java 25.
+## Restart and stop
 
-## Restarting
+The frontend hot-reloads. **The backend does not** — there is no Spring DevTools,
+so after any change to Java or `application.properties`, restart or the old
+classes keep serving. Free the ports first, or the relaunch dies on a bind error:
 
-The frontend hot-reloads, so a `.tsx` edit needs nothing. **The backend does
-not** — there is no Spring DevTools, so after any Java change, stop and re-run
-`mise run dev` or the old classes keep serving.
+```sh
+lsof -ti:8080 -sTCP:LISTEN | xargs -r kill
+lsof -ti:5173 -sTCP:LISTEN | xargs -r kill
+mise run dev
+```
 
-Ports **5173**, **8080** and **3306** must be free; a previous run holding them
-gives a bind error rather than a useful message. Check with
-`lsof -ti:8080` before assuming the code is broken.
-
-## Teardown
-
-Stop the `mise run dev` process, then:
+Avoid a broad `pkill -f` — it can match the agent's own command line and kill the
+session.
 
 ```sh
 mise run db:stop    # stop MySQL, keep the data
 mise run db:reset   # stop MySQL and delete the data
 ```
+
+## Gotchas
+
+- **The Playwright npm package and its browser are versioned separately.**
+  Upgrading `playwright` silently invalidates the cached browser and the driver
+  dies with `Executable doesn't exist at .../chromium_headless_shell-1234`. Rerun
+  the `playwright install chromium` line above; nothing else fixes it.
+- **`spring.datasource.hikari.connection-timeout=2000` is load-bearing.** Remove
+  it and Hikari reverts to a 30s default, so with MySQL down `/api/health` hangs
+  for 30.02s instead of ~2s. The page then sits on "Contacting the API…" and the
+  driver times out blaming the *server*, which sends you hunting in the wrong
+  place. Measured both ways.
+- **`database: down` with HTTP 200 is by design**, not a server error — the app
+  boots without MySQL so the page can name the problem. `mise run smoke` still
+  fails on it, because a half-up chain is not a working app.
+- **Never wait for network idle.** Vite's HMR websocket means idle never settles;
+  the driver waits for the `.row` elements instead.
+- **The driver lives in `frontend/e2e/`, not in this skill directory**, because
+  `import { chromium } from "playwright"` resolves from the importing file's
+  location and Playwright is installed in `frontend/node_modules`.
+- **Backend tests print `Mockito is currently self-attaching` warnings** on Java
+  25. Known noise, not a failure.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `Executable doesn't exist at .../chromium_headless_shell-<n>` | `mise exec -- pnpm --dir frontend exec playwright install chromium` |
+| `smoke FAILED: could not reach http://localhost:5173` | `mise run dev` is not running, or you probed before both readiness lines appeared |
+| `smoke FAILED: MySQL reports "down"` | `mise run db`, and check `docker ps` shows the container healthy |
+| Health request takes ~30s | The Hikari `connection-timeout` property was removed from `application.properties` |
+| A Java edit appears to do nothing | No hot reload — kill the ports and rerun `mise run dev` |
+| Relaunch fails to bind | A previous run still holds :8080 or :5173; kill the listeners as shown above |

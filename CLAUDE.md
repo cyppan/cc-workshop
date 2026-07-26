@@ -40,9 +40,11 @@ if you edited files outside the hook's reach, `mise run format` fixes it.
 
 **To launch or verify the app, follow the `run-fullstack-app` skill** rather than
 inferring a launch. It records the prerequisites, the readiness lines to wait for,
-and which states only look like failures. `verify` passing is not evidence that
-the page renders — for anything user-visible, drive the browser with the
-Playwright MCP server declared in `.mcp.json`.
+and which states only look like failures.
+
+`verify` passing is not evidence that the page renders: it never starts the app.
+Use `mise run smoke` for that — it drives a real browser and asserts the whole
+chain. The Playwright MCP server in `.mcp.json` is for interactive poking.
 
 ## Architecture
 

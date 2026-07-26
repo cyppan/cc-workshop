@@ -91,6 +91,7 @@ mise tasks       # list all of these with descriptions
 | `mise run dev:web`  | Just Vite, on :5173                                       |
 | `mise run verify`   | What CI would check: formatting, tests, types, build       |
 | `mise run format`   | Reformat everything in place (Java + TypeScript)          |
+| `mise run smoke`    | Drive the running app in a browser and assert it works    |
 | `mise run db`       | Start MySQL and wait until it really accepts connections  |
 | `mise run db:stop`  | Stop MySQL, keeping the data                              |
 | `mise run db:reset` | Stop MySQL and delete the data                            |
@@ -125,13 +126,19 @@ edited file (~10ms).
 Tests and type checks cannot tell you whether the page actually renders. Two
 pieces close that gap.
 
-**Playwright, via `.mcp.json`.** The MCP server is shared through the repo rather
-than each person's own config, so everyone gets the same browser automation. It
-lets Claude Code open <http://localhost:5173>, read the page and take
-screenshots. First use per machine needs the browser itself:
+**`mise run smoke`** drives the running app in headless Chromium, asserts every
+status row reads `up`, fails on any console error, and writes a screenshot to
+`frontend/e2e/screenshots/`. It is the scripted check — one command, exit 0 or a
+message naming what broke. The driver is `frontend/e2e/smoke.mjs`.
+
+**Playwright, via `.mcp.json`**, is the interactive counterpart: the MCP server is
+shared through the repo rather than each person's own config, so Claude Code can
+open the page, poke at it and screenshot without a script.
+
+Both need the browser binary, which is a separate download from the npm package:
 
 ```sh
-npx playwright install chromium
+mise exec -- pnpm --dir frontend exec playwright install chromium
 ```
 
 **The `run-fullstack-app` skill**, at `.claude/skills/run-fullstack-app/`. The
@@ -208,9 +215,9 @@ because deciding and configuring it together is the workshop:
   is empty.
 - **No tests against a real MySQL** (Testcontainers). `mise run verify` is fast
   and needs no Docker, which is why the two existing tests mock the database.
-- **No frontend tests** (Vitest / Testing Library, or Playwright *tests* — the
-  Playwright MCP server below drives a browser interactively, which is a
-  different thing from a committed E2E suite).
+- **No test runner on the frontend** (no Vitest, no Testing Library). There is
+  one committed browser script, `frontend/e2e/smoke.mjs`, but it asserts the app
+  is up rather than testing behaviour — it is not an E2E suite.
 - **No CI pipeline.**
 - **No auth, router, data-fetching or styling library.** The one page uses
   `fetch` and hand-written CSS.
