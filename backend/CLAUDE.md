@@ -20,6 +20,17 @@ than assuming.
 **There is no hot reload.** Spring DevTools is not installed, so a Java change
 needs `mise run dev` restarted before it takes effect.
 
+## Formatting
+
+spring-javaformat (Spring's own style: tabs, and the wrapping conventions the
+Spring codebase uses). `spring-javaformat:validate` is bound to the `validate`
+phase in `pom.xml`, so any Maven goal past validation fails on drift — including
+`mise run verify`. `./mvnw spring-javaformat:apply` fixes it, and a `PostToolUse`
+hook already runs that after every Java edit.
+
+It has no single-file mode, so both the hook and the task reformat the whole
+module. That takes about a second; do not try to optimise it per file.
+
 ## Spring Boot 4 specifics
 
 Boot 4 renamed things, so Boot 3 material and older training data will be wrong:

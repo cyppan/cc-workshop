@@ -25,10 +25,8 @@ class HealthControllerTest {
 	void reportsDatabaseUpWhenTheProbeQuerySucceeds() {
 		given(this.jdbc.queryForObject("select 1", Integer.class)).willReturn(1);
 
-		assertThat(this.mvc.get().uri("/api/health")).hasStatusOk()
-			.bodyJson()
-			.isEqualTo("""
-					{"service":"backend","database":"up"}""");
+		assertThat(this.mvc.get().uri("/api/health")).hasStatusOk().bodyJson().isEqualTo("""
+				{"service":"backend","database":"up"}""");
 	}
 
 	@Test
