@@ -10,7 +10,8 @@ we add together, step by step.
 | `frontend/`    | React 19 + TypeScript on Vite 8. One page, which calls that endpoint. |
 | `compose.yaml` | MySQL 8.4. Nothing else runs in Docker.                               |
 | `.mise.toml`   | The pinned toolchain, and every command you need.                      |
-| `.claude/`     | `settings.json`: language servers, and format-on-edit hooks.           |
+| `.claude/`     | `settings.json` and the `run-fullstack-app` skill.                     |
+| `.mcp.json`    | Playwright, shared with the team so Claude can drive a browser.        |
 | `CLAUDE.md`    | What Claude Code needs that this README does not say. One per half too. |
 
 The app is a *walking skeleton*: the thinnest slice that still touches every
@@ -119,6 +120,38 @@ One asymmetry worth knowing: spring-javaformat has no single-file mode, so the
 Java hook reformats the whole module (~0.9s per edit). oxfmt takes just the
 edited file (~10ms).
 
+## Verifying against the running app
+
+Tests and type checks cannot tell you whether the page actually renders. Two
+pieces close that gap.
+
+**Playwright, via `.mcp.json`.** The MCP server is shared through the repo rather
+than each person's own config, so everyone gets the same browser automation. It
+lets Claude Code open <http://localhost:5173>, read the page and take
+screenshots. First use per machine needs the browser itself:
+
+```sh
+npx playwright install chromium
+```
+
+**The `run-fullstack-app` skill**, at `.claude/skills/run-fullstack-app/`. The
+bundled `/run` and `/verify` skills otherwise guess how to launch a project from
+its `package.json` and README, which breaks down as soon as a database, a second
+process or a multi-step build is involved — all three are true here. The skill
+records the real recipe instead: prerequisites, the two readiness lines to wait
+for, how to probe health through the proxy, and which states look like failures
+but are not.
+
+Two things to expect the first time:
+
+- Claude Code asks you to **approve the project MCP server**. `.mcp.json` is
+  executable config arriving from version control, so approval is deliberate.
+  `enabledMcpjsonServers` in `.claude/settings.json` pre-approves it, but that is
+  ignored until you have trusted the workspace, so a fresh clone still prompts
+  once. Until then `claude mcp get playwright` reports `⏸ Pending approval`.
+- The skill and the MCP server are both read at **startup**, so restart an
+  already-open session.
+
 ## How the pieces connect
 
 ```
@@ -162,12 +195,12 @@ annotation doing it.
 This repo is the *before* picture. Everything below is missing on purpose,
 because deciding and configuring it together is the workshop:
 
-- **No commands or subagents.** `.claude/settings.json` enables the two language
-  servers and the two format-on-edit hooks, and there is a `CLAUDE.md` at the
-  root plus one in `backend/` and one in `frontend/`. Nothing else.
-- **No `.mcp.json`.** Any MCP server you see in your own Claude Code comes from
-  your personal user-level config, not from this repo — so it is not shared with
-  the team yet.
+- **No subagents, and no skills beyond `run-fullstack-app`.** What `.claude/`
+  holds today: `settings.json` (language servers, format-on-edit hooks, MCP
+  approval), one skill, and a `CLAUDE.md` at the root plus one per half.
+- **Only one MCP server.** `.mcp.json` shares Playwright with the whole team;
+  anything else you see in your own Claude Code comes from your personal
+  user-level config and is not shared.
 - **No JPA / Hibernate.** The backend uses plain `spring-boot-starter-jdbc`, so
   there is a real database connection but no ORM. We add JPA when we port the
   first real entity.
@@ -175,7 +208,9 @@ because deciding and configuring it together is the workshop:
   is empty.
 - **No tests against a real MySQL** (Testcontainers). `mise run verify` is fast
   and needs no Docker, which is why the two existing tests mock the database.
-- **No frontend tests** (Vitest / Testing Library / Playwright).
+- **No frontend tests** (Vitest / Testing Library, or Playwright *tests* — the
+  Playwright MCP server below drives a browser interactively, which is a
+  different thing from a committed E2E suite).
 - **No CI pipeline.**
 - **No auth, router, data-fetching or styling library.** The one page uses
   `fetch` and hand-written CSS.

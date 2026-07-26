@@ -38,6 +38,12 @@ stay true.
 style loosely and let the hook settle it. `verify` fails on formatting drift, so
 if you edited files outside the hook's reach, `mise run format` fixes it.
 
+**To launch or verify the app, follow the `run-fullstack-app` skill** rather than
+inferring a launch. It records the prerequisites, the readiness lines to wait for,
+and which states only look like failures. `verify` passing is not evidence that
+the page renders — for anything user-visible, drive the browser with the
+Playwright MCP server declared in `.mcp.json`.
+
 ## Architecture
 
 Two independent projects with no monorepo tooling — no workspace, no shared

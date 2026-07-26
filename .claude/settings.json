@@ -3,6 +3,7 @@
     "typescript-lsp@claude-plugins-official": true,
     "jdtls-lsp@claude-plugins-official": true
   },
+  "enabledMcpjsonServers": ["playwright"],
   "hooks": {
     "PostToolUse": [
       {
