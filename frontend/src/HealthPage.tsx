@@ -32,7 +32,8 @@ export default function HealthPage() {
   }, []);
 
   return (
-    <main>
+    // The document is French now, but the walking-skeleton copy stays English.
+    <main lang="en">
       <h1>Walking skeleton</h1>
       <p className="lede">
         This page calls <code>GET /api/health</code>, so you can see each link of the chain —
