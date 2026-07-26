@@ -1,0 +1,30 @@
+# Only the database runs in Docker. The API and the web app run on the host,
+# so both keep fast reloads and a debugger you can attach to.
+#
+#   mise run db        start it
+#   mise run db:stop   stop it, keeping the data
+#   mise run db:reset  stop it and delete the data
+services:
+  mysql:
+    image: mysql:8.4
+    ports:
+      # If you already run MySQL on 3306, change the host side to e.g. 3307
+      # and update spring.datasource.url in backend/src/main/resources.
+      - "3306:3306"
+    environment:
+      MYSQL_DATABASE: workshop
+      MYSQL_USER: workshop
+      MYSQL_PASSWORD: workshop
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # `docker compose up --wait` blocks until this passes, so `mise run db`
+      # only returns once MySQL is really ready to accept queries.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-proot"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  mysql-data:

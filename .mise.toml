@@ -1,0 +1,62 @@
+# The pinned toolchain for this repo. `mise install` fetches exactly these
+# versions into ~/.local/share/mise, independently of whatever is already on
+# your machine, and sets JAVA_HOME for you.
+[tools]
+java = "temurin-25"
+node = "24"
+pnpm = "10"
+
+[tasks.setup]
+description = "Download backend and frontend dependencies"
+depends = ["setup:api", "setup:web"]
+
+[tasks."setup:api"]
+description = "Download Maven dependencies only"
+dir = "backend"
+run = "./mvnw --quiet dependency:go-offline"
+
+[tasks."setup:web"]
+description = "Download npm dependencies only"
+dir = "frontend"
+run = "pnpm install"
+
+[tasks.db]
+description = "Start MySQL and wait until it accepts connections"
+run = "docker compose up --detach --wait"
+
+[tasks."db:stop"]
+description = "Stop MySQL, keeping the data in the mysql-data volume"
+run = "docker compose down"
+
+[tasks."db:reset"]
+description = "Stop MySQL and delete its data"
+run = "docker compose down --volumes"
+
+[tasks.dev]
+description = "Run the API (:8080) and the web app (:5173) together"
+run = "mise run dev:api ::: dev:web"
+
+[tasks."dev:api"]
+description = "Run only the Spring Boot API on :8080"
+dir = "backend"
+run = "./mvnw spring-boot:run"
+
+[tasks."dev:web"]
+description = "Run only the Vite dev server on :5173"
+dir = "frontend"
+run = "pnpm dev"
+
+[tasks.verify]
+description = "What CI would check: backend tests, frontend types, frontend build"
+depends = ["verify:api", "verify:web"]
+
+[tasks."verify:api"]
+description = "Run the backend tests only"
+dir = "backend"
+run = "./mvnw --quiet verify"
+
+[tasks."verify:web"]
+description = "Lint, type-check and build the frontend only"
+dir = "frontend"
+# `pnpm build` runs `tsc -b` first, so this type-checks as well as bundling.
+run = ["pnpm lint", "pnpm build"]
