@@ -53,7 +53,7 @@ export default function App() {
 
       {probe.status === 'reached' && (
         <>
-          <Row label="API" value={probe.health.service} state="up" />
+          <Row label="API" value="up" state="up" />
           <Row
             label="MySQL"
             value={probe.health.database}
@@ -65,6 +65,10 @@ export default function App() {
               <code>mise run db</code>.
             </p>
           )}
+          <p className="hint">
+            Answered by <code>{probe.health.service}</code>, which is how you know
+            the response came from Spring Boot and not something else on :8080.
+          </p>
         </>
       )}
     </main>

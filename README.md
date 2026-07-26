@@ -41,7 +41,7 @@ mise run db      # starts MySQL — needs Docker running
 mise run dev     # API on :8080, web app on :5173
 ```
 
-Open <http://localhost:5173>. You should see `API backend` and `MySQL up` in
+Open <http://localhost:5173>. Both rows, `API` and `MySQL`, should read `up` in
 green. If MySQL is red, the app is still running fine — it is telling you the
 database is not reachable, and the page says which command fixes it.
 
