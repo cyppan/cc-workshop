@@ -11,6 +11,7 @@ we add together, step by step.
 | `compose.yaml` | MySQL 8.4. Nothing else runs in Docker.                               |
 | `.mise.toml`   | The pinned toolchain, and every command you need.                      |
 | `.claude/`     | Just `settings.json`, enabling a language server per language.         |
+| `CLAUDE.md`    | What Claude Code needs to know that this README does not say.          |
 
 The app is a *walking skeleton*: the thinnest slice that still touches every
 layer. `GET /api/health` asks MySQL `select 1` and reports what happened; the
@@ -138,8 +139,8 @@ annotation doing it.
 This repo is the *before* picture. Everything below is missing on purpose,
 because deciding and configuring it together is the workshop:
 
-- **No `CLAUDE.md`, no hooks, commands or subagents.** The only `.claude/` file
-  is `settings.json`, and it does one thing: enable the two language servers.
+- **No hooks, commands or subagents.** `.claude/settings.json` enables the two
+  language servers and `CLAUDE.md` orients Claude Code in the repo. Nothing else.
 - **No `.mcp.json`.** Any MCP server you see in your own Claude Code comes from
   your personal user-level config, not from this repo — so it is not shared with
   the team yet.
